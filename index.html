@@ -161,6 +161,7 @@
       <div id="lectureOptions" class="exam-options" role="radiogroup" aria-label="Варианты ответа"></div>
       <div id="lectureFeedback" class="lecture-fb hidden" aria-live="polite"></div>
       <div class="exam-actions">
+        <button id="btnLectureExit" class="btn ghost" type="button">Выйти</button>
         <button id="btnLecturePrev" class="btn ghost" type="button">← Назад</button>
         <button id="btnLectureNext" class="btn primary" type="button">Далее →</button>
       </div>
@@ -172,7 +173,7 @@
   <section class="view" id="view-exam" aria-label="Экзамен">
     <div id="examStart" class="panel">
       <h2>Экзамен</h2>
-      <p class="lead">Таймер — 20 минут, одна попытка. Фиксированные варианты A–R — по 20 вопросов; случайная выборка — 20, 30 или 40 вопросов из 60 тем. Таймер стартует сразу.</p>
+      <p class="lead">Таймер — 20 минут. Фиксированные варианты A–R — по 20 вопросов; случайная выборка — 20, 30 или 40 вопросов из 60 тем. Таймер стартует сразу.</p>
       <div class="toolbar" style="box-shadow:none;margin-bottom:14px;padding:0;border:0;background:transparent;">
         <label class="field">Набор вопросов
           <select id="examVariant"></select>
@@ -198,6 +199,7 @@
       <div id="examQuestion" class="exam-question"></div>
       <div id="examOptions" class="exam-options" role="radiogroup" aria-label="Варианты ответа"></div>
       <div class="exam-actions">
+        <button id="btnExamExit" class="btn ghost" type="button">Выйти</button>
         <button id="btnExamPrev" class="btn ghost" type="button">← Назад</button>
         <button id="btnExamNext" class="btn primary" type="button">Далее →</button>
       </div>

@@ -351,6 +351,14 @@
     if (examTimerId) { clearInterval(examTimerId); examTimerId = null; }
   }
 
+  function closeExamToMenu() {
+    state.exam = null;
+    save();
+    if (examTimerId) { clearInterval(examTimerId); examTimerId = null; }
+    renderExam();
+    updateHeader();
+  }
+
   function ensureTimer() {
     if (examTimerId) return;
     examTimerId = setInterval(function () {
@@ -457,7 +465,7 @@
     big.textContent = score + ' / ' + total;
     var sub = document.createElement('span');
     sub.className = 'sub';
-    sub.textContent = pct + '% верных · ' + fmtDuration(ex.finishedAt - ex.startedAt) + ' · попытка использована';
+    sub.textContent = pct + '% верных · ' + fmtDuration(ex.finishedAt - ex.startedAt) + ' · попытка завершена';
     scoreRow.appendChild(big);
     scoreRow.appendChild(sub);
     res.appendChild(scoreRow);
@@ -478,8 +486,16 @@
     var note = document.createElement('p');
     note.className = 'lead';
     note.style.marginTop = '12px';
-    note.textContent = 'Попытка одна. Чтобы пройти заново, сбросьте её в разделе «Статистика».';
+    note.textContent = 'История попыток сохраняется. Нажмите «Выйти», чтобы вернуться в меню и при желании начать новый экзамен.';
     res.appendChild(note);
+
+    var exitBtn = document.createElement('button');
+    exitBtn.id = 'btnExamResultExit';
+    exitBtn.type = 'button';
+    exitBtn.className = 'btn primary big';
+    exitBtn.textContent = 'Выйти в меню';
+    exitBtn.addEventListener('click', closeExamToMenu);
+    res.appendChild(exitBtn);
 
     var list = document.createElement('div');
     list.className = 'review-list';
@@ -745,7 +761,18 @@
     again.className = 'btn primary big';
     again.textContent = 'Пройти ещё раз';
     again.addEventListener('click', function () { lecture = null; renderLecture(); });
-    res.appendChild(again);
+    var actions = document.createElement('div');
+    actions.className = 'exam-actions';
+    actions.style.justifyContent = 'flex-start';
+    actions.appendChild(again);
+    var menuBtn = document.createElement('button');
+    menuBtn.id = 'btnLectureMenu';
+    menuBtn.type = 'button';
+    menuBtn.className = 'btn ghost big';
+    menuBtn.textContent = 'Выйти в меню';
+    menuBtn.addEventListener('click', function () { lecture = null; renderLecture(); });
+    actions.appendChild(menuBtn);
+    res.appendChild(actions);
     var list = document.createElement('div');
     list.className = 'review-list';
     s.questions.forEach(function (q, idx) {
@@ -918,6 +945,11 @@
   $('btnDont').addEventListener('click', function () { gradeCard(false); });
 
   $('btnStartExam').addEventListener('click', startExam);
+  $('btnExamExit').addEventListener('click', function () {
+    if (!state.exam || state.exam.finished) return;
+    if (!window.confirm('Прервать экзамен? Текущая попытка не сохранится.')) return;
+    closeExamToMenu();
+  });
   $('btnExamPrev').addEventListener('click', function () {
     if (!state.exam || state.exam.index <= 0) return;
     state.exam.index--;
@@ -941,6 +973,12 @@
 
   $('lectureTopic').addEventListener('change', syncLectureSizes);
   $('btnStartLecture').addEventListener('click', startLecture);
+  $('btnLectureExit').addEventListener('click', function () {
+    if (!lecture) return;
+    if (!window.confirm('Прервать тест по конспекту? Текущее прохождение не сохранится.')) return;
+    lecture = null;
+    renderLecture();
+  });
   $('btnLecturePrev').addEventListener('click', function () {
     if (!lecture || lecture.finished || lecture.index <= 0) return;
     lecture.index--;
