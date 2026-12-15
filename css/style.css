@@ -434,3 +434,14 @@ body.focus-mode .session { background: transparent; border: 0; box-shadow: none;
   .tab { font-size: 10px; padding: 6px 1px; }
   .tab .ti { font-size: 18px; }
 }
+
+/* ---------- Вопросы прошлого года ---------- */
+.past-year-block { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.past-year-block h3 { margin: 0 0 6px; font-size: 16px; }
+.past-year-block .lead { margin: 0 0 12px; }
+.past-year-toolbar { margin-bottom: 0; padding: 0; border: 0; box-shadow: none; background: transparent; }
+.past-year-toolbar .field { flex: 1 1 220px; min-width: 0; }
+.past-year-toolbar select { width: 100%; max-width: 100%; }
+@media (max-width: 560px) {
+  .past-year-toolbar .btn.big { width: 100%; }
+}

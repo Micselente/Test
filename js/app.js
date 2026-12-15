@@ -332,8 +332,12 @@
     ex.finishedAt = now();
     var score = 0;
     ex.questions.forEach(function (q) {
-      if (ex.answers[q.id] === q.correct) { score++; delete state.wrong[q.id]; }
-      else state.wrong[q.id] = q.topicLabel || q.topic;
+      if (ex.answers[q.id] === q.correct) {
+        score++;
+        if (ex.mode !== 'past') delete state.wrong[q.id];
+      } else if (ex.mode !== 'past') {
+        state.wrong[q.id] = q.topicLabel || q.topic;
+      }
     });
     ex.score = score;
     state.history.push({
@@ -455,7 +459,11 @@
     var total = ex.questions.length;
     var pct = total ? Math.round(score / total * 100) : 0;
     var h = document.createElement('h2');
-    h.textContent = ex.variant ? 'Результат экзамена — вариант ' + ex.variant : 'Результат экзамена — случайная выборка (' + total + ' вопросов)';
+    if (ex.mode === 'past') {
+      h.textContent = 'Результат: Вопросы прошлого года — ' + (ex.pastTitle || 'тест');
+    } else {
+      h.textContent = ex.variant ? 'Результат экзамена — вариант ' + ex.variant : 'Результат экзамена — случайная выборка (' + total + ' вопросов)';
+    }
     res.appendChild(h);
 
     var scoreRow = document.createElement('div');
@@ -512,7 +520,7 @@
       ra.className = 'ra' + (ok ? '' : ' user-wrong');
       ra.textContent = user === undefined ? 'Ваш ответ: — (нет ответа)' : 'Ваш ответ: ' + q.options[user];
       item.appendChild(ra);
-      if (!ok) {
+      if (!ok || ex.mode === 'past') {
         var rc = document.createElement('div');
         rc.className = 'ra';
         rc.textContent = 'Верный ответ: ' + q.options[q.correct];
@@ -908,6 +916,63 @@
     if (sel) sel.disabled = $('examVariant').value !== 'random';
   }
 
+  function fillPastYear() {
+    var sel = $('pastYearTest');
+    if (!sel) return;
+    sel.innerHTML = '';
+    var tests = DATA.pastYear || [];
+    tests.forEach(function (t) {
+      var o = document.createElement('option');
+      o.value = t.id;
+      o.textContent = (t.title || ('Тест ' + t.id)) + ' (' + t.questions.length + ' вопросов)';
+      sel.appendChild(o);
+    });
+    var btn = $('btnStartPastYear');
+    if (btn) btn.disabled = !tests.length;
+    if (!tests.length) sel.disabled = true;
+  }
+
+  function startPastYear() {
+    if (state.exam && !state.exam.finished) { setView('exam'); renderExam(); return; }
+    if (state.exam && state.exam.finished) { renderExam(); return; }
+    var tests = DATA.pastYear || [];
+    var sel = $('pastYearTest');
+    var t = tests.filter(function (x) { return x.id === (sel && sel.value); })[0] || tests[0];
+    if (!t || !t.questions || t.questions.length !== 20) {
+      alert('Тест прошлого года недоступен.');
+      return;
+    }
+    var questions = t.questions.map(function (q) {
+      var opts = q.options.map(function (label, i) { return { label: label, correct: i === q.correct }; });
+      shuffle(opts);
+      return {
+        id: 'py' + t.id + '-' + q.id,
+        topic: 'past_year',
+        topicLabel: 'Вопросы прошлого года',
+        q: q.q,
+        options: opts.map(function (o) { return o.label; }),
+        correct: opts.findIndex(function (o) { return o.correct; }),
+        explanation: q.explanation || '',
+        source: q.source || ''
+      };
+    });
+    state.exam = {
+      startedAt: now(),
+      deadline: now() + EXAM_MS,
+      scope: 'past-' + t.id,
+      variant: null,
+      mode: 'past',
+      pastTitle: t.title || ('Тест ' + t.id),
+      questions: questions,
+      answers: {},
+      index: 0,
+      finished: false
+    };
+    save();
+    renderExam();
+    ensureTimer();
+  }
+
   function fillCardTopics() {
     var sel = $('cardTopic');
     sel.innerHTML = '';
@@ -945,6 +1010,7 @@
   $('btnDont').addEventListener('click', function () { gradeCard(false); });
 
   $('btnStartExam').addEventListener('click', startExam);
+  $('btnStartPastYear').addEventListener('click', startPastYear);
   $('btnExamExit').addEventListener('click', function () {
     if (!state.exam || state.exam.finished) return;
     if (!window.confirm('Прервать экзамен? Текущая попытка не сохранится.')) return;
@@ -1444,6 +1510,7 @@
   // ---------- boot ----------
   fillExamVariants();
   syncExamSize();
+  fillPastYear();
   fillCardTopics();
   fillBrTopics();
   fillLectureTopics();
