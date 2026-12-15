@@ -1,4 +1,4 @@
-var C = 'pgz-v2';
+var C = 'pgz-v3';
 var FILES = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/data.js', 'manifest.webmanifest', 'fonts/inter-400.woff', 'fonts/inter-600.woff', 'icons/192.png', 'icons/512.png'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(C).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); })); });
 self.addEventListener('activate', function (e) { e.waitUntil(self.clients.claim()); });

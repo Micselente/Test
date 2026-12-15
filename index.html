@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Тренажёр — Проектирование гражданских зданий</title>
-<meta name="description" content="Тренажёр к зачёту: карточки с интервальным повторением, просмотр вопросов и экзамен 20/20.">
+<meta name="description" content="Тренажёр к зачёту: карточки с интервальным повторением, просмотр вопросов, тест по конспекту и экзамен.">
 <meta name="theme-color" content="#1d4ed8">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Ctext x='32' y='42' font-size='26' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'%3EПГЗ%3C/text%3E%3C/svg%3E">
 <script>try{var t=localStorage.getItem('trainer_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
@@ -20,7 +20,7 @@
       <div class="brand-mark" aria-hidden="true">ПГЗ</div>
       <div>
         <h1>Проектирование гражданских зданий</h1>
-        <p>Тренажёр к дифференцированному зачёту · карточки и экзамен 20/20</p>
+        <p>Тренажёр к дифференцированному зачёту · карточки, конспект и экзамен</p>
       </div>
     </div>
     <div class="header-right"><div class="header-stats" id="headerStats"></div><button id="btnTheme" class="btn small ghost" type="button"></button><button id="btnResetAllTop" class="btn small ghost link-danger" type="button" title="Сбросить весь прогресс">↺ Сбросить всё</button></div>
@@ -30,6 +30,7 @@
     <button class="tab active" data-view="home" role="tab" aria-selected="true"><span class="ti">⌂</span><span class="tl">Главная</span></button>
     <button class="tab" data-view="cards" role="tab" aria-selected="false"><span class="ti">▤</span><span class="tl">Карточки</span> <span class="badge" id="tabCardsBadge">0</span></button>
     <button class="tab" data-view="browse" role="tab" aria-selected="false"><span class="ti">☰</span><span class="tl">Просмотр</span></button>
+    <button class="tab" data-view="lecture" role="tab" aria-selected="false" title="Тест по конспекту"><span class="ti">✓</span><span class="tl">Конспект</span></button>
     <button class="tab" data-view="exam" role="tab" aria-selected="false"><span class="ti">✎</span><span class="tl">Экзамен</span> <span class="badge">20:00</span></button>
     <button class="tab" data-view="stats" role="tab" aria-selected="false"><span class="ti">▥</span><span class="tl">Статистика</span></button>
   </nav>
@@ -131,14 +132,57 @@
     <p class="hint">Здесь прогресс и статусы карточек не меняются · ← → — листать</p>
   </section>
 
+  <!-- ============ LECTURE QUIZ ============ -->
+  <section class="view" id="view-lecture" aria-label="Тест по конспекту">
+    <div id="lectureStart" class="panel">
+      <h2>Тест по конспекту</h2>
+      <p class="lead">522 вопроса из HTML-конспекта по 14 темам. Выберите тему и размер случайной выборки. При «Все темы» в выборку попадает каждый раздел конспекта; вопросы и варианты перемешиваются, правильный ответ и пояснение показываются сразу после ответа.</p>
+      <div class="toolbar" style="box-shadow:none;margin-bottom:14px;padding:0;border:0;background:transparent;">
+        <label class="field">Тема
+          <select id="lectureTopic"></select>
+        </label>
+        <label class="field">Размер выборки
+          <select id="lectureSize">
+            <option value="20">20 вопросов</option>
+            <option value="30">30 вопросов</option>
+            <option value="40">40 вопросов</option>
+          </select>
+        </label>
+        <button id="btnStartLecture" class="btn primary big" type="button">Начать тест</button>
+      </div>
+    </div>
+    <div id="lectureRun" class="panel hidden">
+      <div class="exam-head">
+        <div class="pos">Вопрос <b id="lecturePos">1</b> из <b id="lectureTotal">20</b></div>
+        <div id="lectureScore" class="pos">Верно: 0</div>
+      </div>
+      <div class="bar"><span id="lectureBar"></span></div>
+      <div id="lectureQuestion" class="exam-question"></div>
+      <div id="lectureOptions" class="exam-options" role="radiogroup" aria-label="Варианты ответа"></div>
+      <div id="lectureFeedback" class="lecture-fb hidden" aria-live="polite"></div>
+      <div class="exam-actions">
+        <button id="btnLecturePrev" class="btn ghost" type="button">← Назад</button>
+        <button id="btnLectureNext" class="btn primary" type="button">Далее →</button>
+      </div>
+    </div>
+    <div id="lectureResult" class="panel hidden"></div>
+  </section>
+
   <!-- ============ EXAM ============ -->
   <section class="view" id="view-exam" aria-label="Экзамен">
     <div id="examStart" class="panel">
-      <h2>Экзамен 20/20</h2>
-<p class="lead">20 вопросов, 20 минут, одна попытка. Можно выбрать фиксированный вариант (A–R, по 20 вопросов на вариант) или случайную выборку из 60 тем. Результат — из 20 баллов. Таймер стартует сразу.</p>
+      <h2>Экзамен</h2>
+      <p class="lead">Таймер — 20 минут, одна попытка. Фиксированные варианты A–R — по 20 вопросов; случайная выборка — 20, 30 или 40 вопросов из 60 тем. Таймер стартует сразу.</p>
       <div class="toolbar" style="box-shadow:none;margin-bottom:14px;padding:0;border:0;background:transparent;">
         <label class="field">Набор вопросов
           <select id="examVariant"></select>
+        </label>
+        <label class="field">Размер случайного набора
+          <select id="examSize">
+            <option value="20">20 вопросов</option>
+            <option value="30">30 вопросов</option>
+            <option value="40">40 вопросов</option>
+          </select>
         </label>
         <button id="btnStartExam" class="btn primary big" type="button">Начать экзамен</button>
       </div>

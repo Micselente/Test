@@ -73,11 +73,12 @@
       t.classList.toggle('active', on);
       t.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    ['home', 'cards', 'browse', 'exam', 'stats'].forEach(function (v) {
+    ['home', 'cards', 'browse', 'lecture', 'exam', 'stats'].forEach(function (v) {
       var el = $('view-' + v);
       if (el) el.classList.toggle('active', v === name);
     });
     if (name === 'cards') renderCards();
+    if (name === 'lecture') renderLecture();
     if (name === 'exam') renderExam();
     if (name === 'stats') renderStats();
     if (name === 'browse') renderBrowse();
@@ -270,6 +271,7 @@
     if (state.exam && !state.exam.finished) { setView('exam'); renderExam(); return; }
     if (state.exam && state.exam.finished) { renderExam(); return; }
     var variant = $('examVariant').value;
+    var desired = EXAM_COUNT;
     var picked;
     if (variant !== 'random') {
       var v = (DATA.variants || []).filter(function (x) { return x.id === variant; })[0];
@@ -279,12 +281,14 @@
       }
       picked = v.questions;
     } else {
+      desired = parseInt($('examSize').value, 10) || EXAM_COUNT;
+      if (desired !== 20 && desired !== 30 && desired !== 40) desired = EXAM_COUNT;
       var pool = DATA.quiz.slice();
-      if (pool.length < EXAM_COUNT) {
-        alert('В банке меньше ' + EXAM_COUNT + ' вопросов — экзамен недоступен.');
+      if (pool.length < desired) {
+        alert('В банке меньше ' + desired + ' вопросов — экзамен недоступен.');
         return;
       }
-      picked = pickBalanced(pool, EXAM_COUNT, 'all');
+      picked = pickBalanced(pool, desired, 'all');
     }
     var questions = picked.map(function (q) {
       var opts = q.options.map(function (label, i) { return { label: label, correct: i === q.correct }; });
@@ -443,7 +447,7 @@
     var total = ex.questions.length;
     var pct = total ? Math.round(score / total * 100) : 0;
     var h = document.createElement('h2');
-    h.textContent = ex.variant ? 'Результат экзамена — вариант ' + ex.variant : 'Результат экзамена — случайная выборка';
+    h.textContent = ex.variant ? 'Результат экзамена — вариант ' + ex.variant : 'Результат экзамена — случайная выборка (' + total + ' вопросов)';
     res.appendChild(h);
 
     var scoreRow = document.createElement('div');
@@ -501,7 +505,7 @@
       if (q.explanation) {
         var re = document.createElement('div');
         re.className = 'ra exp';
-        re.textContent = q.explanation;
+        fmtAnswer(re, q.explanation);
         item.appendChild(re);
       }
       if (q.source) {
@@ -527,6 +531,255 @@
     var f = src.file || '';
     var loc = src.location || (src.page ? 'стр. ' + src.page : '');
     return (f + (loc ? ', ' + loc : '')).trim();
+  }
+
+  // ---------- тест по конспекту (522 вопроса) ----------
+  var lecture = null;
+
+  function lecturePool(topic) {
+    var all = DATA.htmlQuiz || [];
+    return topic === 'all' ? all : all.filter(function (q) { return q.topic === topic; });
+  }
+  function lectureLabel(topic) {
+    var all = DATA.htmlQuiz || [];
+    for (var i = 0; i < all.length; i++) if (all[i].topic === topic) return all[i].topicLabel || topic;
+    return topic;
+  }
+  function fillLectureTopics() {
+    var sel = $('lectureTopic');
+    if (!sel) return;
+    var all = DATA.htmlQuiz || [];
+    var meta = {};
+    all.forEach(function (q) {
+      if (!meta[q.topic]) meta[q.topic] = { label: q.topicLabel || q.topic, count: 0 };
+      meta[q.topic].count++;
+    });
+    sel.innerHTML = '';
+    var allOpt = document.createElement('option');
+    allOpt.value = 'all';
+    allOpt.textContent = 'Все темы (' + all.length + ' вопросов)';
+    sel.appendChild(allOpt);
+    Object.keys(meta).sort().forEach(function (k) {
+      var o = document.createElement('option');
+      o.value = k;
+      o.textContent = meta[k].label + ' (' + meta[k].count + ')';
+      sel.appendChild(o);
+    });
+    syncLectureSizes();
+  }
+  function syncLectureSizes() {
+    var sizeSel = $('lectureSize');
+    if (!sizeSel) return;
+    var topic = ($('lectureTopic') && $('lectureTopic').value) || 'all';
+    var count = lecturePool(topic).length;
+    var opts = sizeSel.children || [];
+    Array.prototype.forEach.call(opts, function (o) {
+      if (o.value) o.disabled = parseInt(o.value, 10) > count;
+    });
+    if (!sizeSel.value || parseInt(sizeSel.value, 10) > count) sizeSel.value = '20';
+  }
+  function pickLecture(pool, n, topic) {
+    if (topic !== 'all') return shuffle(pool.slice()).slice(0, n);
+    var groups = {};
+    pool.forEach(function (q) {
+      if (!groups[q.topic]) groups[q.topic] = [];
+      groups[q.topic].push(q);
+    });
+    var keys = shuffle(Object.keys(groups));
+    keys.forEach(function (k) { shuffle(groups[k]); });
+    var picked = [];
+    // При «Все темы» сначала берём по одному вопросу из каждой из 14 групп.
+    keys.forEach(function (k) { if (groups[k].length) picked.push(groups[k].pop()); });
+    var rest = [];
+    keys.forEach(function (k) { rest = rest.concat(groups[k]); });
+    shuffle(rest);
+    while (picked.length < n && rest.length) picked.push(rest.pop());
+    return shuffle(picked);
+  }
+  function startLecture() {
+    var topic = ($('lectureTopic') && $('lectureTopic').value) || 'all';
+    var size = parseInt($('lectureSize').value, 10) || 20;
+    var pool = lecturePool(topic);
+    if (pool.length < size) {
+      alert('В выбранной теме только ' + pool.length + ' вопросов — выберите меньший размер выборки.');
+      return;
+    }
+    var picked = pickLecture(pool, size, topic);
+    var questions = picked.map(function (q) {
+      var opts = q.options.map(function (label, i) { return { label: label, correct: i === q.correct }; });
+      shuffle(opts);
+      return {
+        id: q.id,
+        topic: q.topic,
+        topicLabel: q.topicLabel || q.topic || '',
+        q: q.q,
+        options: opts.map(function (o) { return o.label; }),
+        correct: opts.findIndex(function (o) { return o.correct; }),
+        explanation: q.explanation || ''
+      };
+    });
+    lecture = { topic: topic, size: size, questions: questions, answers: {}, index: 0, finished: false, score: 0 };
+    renderLecture();
+  }
+  function lectureCounts() {
+    var answered = 0, correct = 0;
+    if (!lecture) return { answered: 0, correct: 0 };
+    lecture.questions.forEach(function (q) {
+      if (lecture.answers[q.id] !== undefined) {
+        answered++;
+        if (lecture.answers[q.id] === q.correct) correct++;
+      }
+    });
+    return { answered: answered, correct: correct };
+  }
+  function renderLecture() {
+    var startP = $('lectureStart'), runP = $('lectureRun'), resP = $('lectureResult');
+    if (!startP) return;
+    startP.classList.add('hidden');
+    runP.classList.add('hidden');
+    resP.classList.add('hidden');
+    if (!lecture) { startP.classList.remove('hidden'); return; }
+    if (lecture.finished) { resP.classList.remove('hidden'); renderLectureResult(); return; }
+    runP.classList.remove('hidden');
+    renderLectureQuestion();
+  }
+  function renderLectureQuestion() {
+    var s = lecture;
+    if (!s || s.finished) return;
+    if (s.index < 0) s.index = 0;
+    if (s.index >= s.questions.length) s.index = s.questions.length - 1;
+    var q = s.questions[s.index];
+    $('lecturePos').textContent = String(s.index + 1);
+    $('lectureTotal').textContent = String(s.questions.length);
+    $('lectureBar').style.width = Math.round(s.index / s.questions.length * 100) + '%';
+    var cnt = lectureCounts();
+    $('lectureScore').textContent = 'Верно: ' + cnt.correct + ' из ' + cnt.answered;
+    $('lectureQuestion').textContent = q.q;
+    var box = $('lectureOptions');
+    box.innerHTML = '';
+    var keys = ['А', 'Б', 'В', 'Г', 'Д', 'Е'];
+    var chosen = s.answers[q.id];
+    var answered = chosen !== undefined;
+    q.options.forEach(function (label, i) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'opt' + (answered ? (i === q.correct ? ' right locked' : (i === chosen ? ' miss locked' : ' locked')) : '');
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', chosen === i ? 'true' : 'false');
+      var k = document.createElement('span');
+      k.className = 'key';
+      k.textContent = keys[i] || String(i + 1);
+      var tx = document.createElement('span');
+      tx.textContent = label;
+      b.appendChild(k);
+      b.appendChild(tx);
+      if (!answered) {
+        b.addEventListener('click', function () {
+          s.answers[q.id] = i;
+          renderLectureQuestion();
+        });
+      }
+      box.appendChild(b);
+    });
+    var fb = $('lectureFeedback');
+    if (answered) {
+      fb.className = 'lecture-fb ' + (chosen === q.correct ? 'ok' : 'bad');
+      fb.innerHTML = '';
+      var title = document.createElement('div');
+      title.className = 'fb-title';
+      title.textContent = chosen === q.correct ? 'Верно!' : 'Неверно. Правильный ответ: ' + q.options[q.correct];
+      fb.appendChild(title);
+      if (q.explanation) {
+        var exp = document.createElement('div');
+        exp.className = 'fb-exp';
+        fmtAnswer(exp, q.explanation);
+        fb.appendChild(exp);
+      }
+    } else {
+      fb.className = 'lecture-fb hidden';
+      fb.innerHTML = '';
+    }
+    $('btnLecturePrev').disabled = s.index === 0;
+    $('btnLectureNext').textContent = s.index === s.questions.length - 1 ? 'Завершить' : 'Далее →';
+  }
+  function finishLecture() {
+    if (!lecture || lecture.finished) return;
+    var cnt = lectureCounts();
+    lecture.score = cnt.correct;
+    lecture.finished = true;
+    renderLecture();
+  }
+  function renderLectureResult() {
+    var s = lecture;
+    var res = $('lectureResult');
+    res.innerHTML = '';
+    var total = s.questions.length;
+    var score = s.score || 0;
+    var pct = total ? Math.round(score / total * 100) : 0;
+    var h = document.createElement('h2');
+    h.textContent = 'Результат теста по конспекту';
+    res.appendChild(h);
+    var scoreRow = document.createElement('div');
+    scoreRow.className = 'result-score';
+    var big = document.createElement('span');
+    big.className = 'big';
+    big.textContent = score + ' / ' + total;
+    var sub = document.createElement('span');
+    sub.className = 'sub';
+    sub.textContent = pct + '% верных · тема: ' + (s.topic === 'all' ? 'все темы' : lectureLabel(s.topic));
+    scoreRow.appendChild(big);
+    scoreRow.appendChild(sub);
+    res.appendChild(scoreRow);
+    var badge = document.createElement('span');
+    badge.className = 'result-badge ' + (pct >= 60 ? 'pass' : 'fail');
+    badge.textContent = pct >= 60 ? 'Более половины верно' : 'Меньше половины верно';
+    res.appendChild(badge);
+    var note = document.createElement('p');
+    note.className = 'lead';
+    note.style.marginTop = '12px';
+    note.textContent = 'Ниже — все вопросы этой выборки с правильными ответами и пояснениями.';
+    res.appendChild(note);
+    var again = document.createElement('button');
+    again.id = 'btnLectureAgain';
+    again.type = 'button';
+    again.className = 'btn primary big';
+    again.textContent = 'Пройти ещё раз';
+    again.addEventListener('click', function () { lecture = null; renderLecture(); });
+    res.appendChild(again);
+    var list = document.createElement('div');
+    list.className = 'review-list';
+    s.questions.forEach(function (q, idx) {
+      var user = s.answers[q.id];
+      var ok = user === q.correct;
+      var item = document.createElement('div');
+      item.className = 'review-item ' + (ok ? 'ok' : 'bad');
+      var rq = document.createElement('div');
+      rq.className = 'rq';
+      rq.textContent = (idx + 1) + '. ' + q.q;
+      item.appendChild(rq);
+      var topic = document.createElement('div');
+      topic.className = 'ra';
+      topic.textContent = q.topicLabel || q.topic || '';
+      item.appendChild(topic);
+      var ra = document.createElement('div');
+      ra.className = 'ra' + (ok ? '' : ' user-wrong');
+      ra.textContent = user === undefined ? 'Ваш ответ: — (нет ответа)' : 'Ваш ответ: ' + q.options[user];
+      item.appendChild(ra);
+      if (!ok) {
+        var rc = document.createElement('div');
+        rc.className = 'ra';
+        rc.textContent = 'Верный ответ: ' + q.options[q.correct];
+        item.appendChild(rc);
+      }
+      if (q.explanation) {
+        var re = document.createElement('div');
+        re.className = 'ra exp';
+        fmtAnswer(re, q.explanation);
+        item.appendChild(re);
+      }
+      list.appendChild(item);
+    });
+    res.appendChild(list);
   }
 
   // ---------- stats ----------
@@ -621,6 +874,11 @@
       o.textContent = 'Вариант ' + v.id + ' (' + v.questions.length + ' вопросов)';
       sel.appendChild(o);
     });
+    syncExamSize();
+  }
+  function syncExamSize() {
+    var sel = $('examSize');
+    if (sel) sel.disabled = $('examVariant').value !== 'random';
   }
 
   function fillCardTopics() {
@@ -679,6 +937,26 @@
     if (miss > 0 && !window.confirm('Без ответа осталось вопросов: ' + miss + '. Завершить экзамен?')) return;
     finishExam();
   });
+  $('examVariant').addEventListener('change', syncExamSize);
+
+  $('lectureTopic').addEventListener('change', syncLectureSizes);
+  $('btnStartLecture').addEventListener('click', startLecture);
+  $('btnLecturePrev').addEventListener('click', function () {
+    if (!lecture || lecture.finished || lecture.index <= 0) return;
+    lecture.index--;
+    renderLectureQuestion();
+  });
+  $('btnLectureNext').addEventListener('click', function () {
+    if (!lecture || lecture.finished) return;
+    if (lecture.index < lecture.questions.length - 1) {
+      lecture.index++;
+      renderLectureQuestion();
+      return;
+    }
+    var miss = lecture.questions.length - Object.keys(lecture.answers).length;
+    if (miss > 0 && !window.confirm('Без ответа осталось вопросов: ' + miss + '. Завершить тест?')) return;
+    finishLecture();
+  });
 
   $('btnResetCards').addEventListener('click', function () {
     if (!window.confirm('Сбросить весь прогресс карточек?')) return;
@@ -732,7 +1010,7 @@
     var o = el('div', 'br-opts');
     x.options.forEach(function (t, i) { o.appendChild(hlEl('div', 'br-opt' + (i === x.correct ? ' right' : ''), (i === x.correct ? '✓ ' : '') + t)); });
     wrap.appendChild(o);
-    if (x.explanation) wrap.appendChild(hlEl('div', 'br-expl', x.explanation));
+    if (x.explanation) wrap.appendChild(fmtAnswer(el('div', 'br-expl'), x.explanation));
     var s = sourceText(x.source);
     if (s) wrap.appendChild(srcBadge(s));
   }
@@ -1027,16 +1305,20 @@
   function stems(q) { return String(q).toLowerCase().replace(/ё/g, 'е').split(/\s+/).filter(Boolean).map(stem); }
   function found(text, w) { var t = text.toLowerCase().replace(/ё/g, 'е'); return w.every(function (x) { return t.indexOf(x) >= 0; }); }
 
-  // ---------- оформление длинных ответов (данные не меняются) ----------
+  // ---------- оформление длинных ответов ----------
+  // Разметка уже лежит в данных: пункты через \n, ключевые фрагменты через **...**.
   function fmtAnswer(node, text) {
     node.textContent = '';
-    var parts = String(text).split('\n');
-    if (text.length > 220) parts = [].concat.apply([], parts.map(function (l) {
-      return l.replace(/(;|[а-яё\d)%»]{2}\.) +(?=[А-ЯЁA-Z\d«])/g, '$1\n').split('\n');
-    }));
-    parts.filter(function (l) { return l.trim(); }).forEach(function (l) {
-      var row = el('div', parts.length > 1 ? 'pt' : ''), m = l.match(/^(.{1,60}?)( — |: )(.*)$/);
-      if (m) { row.appendChild(hlEl('b', '', m[1])); row.appendChild(hlEl('span', '', m[2] + m[3])); } else hl(row, l);
+    var lines = String(text).split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    lines.forEach(function (l) {
+      l = l.replace(/^[•\-–—]\s+/, '');
+      var row = el('div', lines.length > 1 ? 'pt' : '');
+      String(l).split('**').forEach(function (part, i) {
+        if (!part) return;
+        var child = i % 2 ? el('b', '') : el('span', '');
+        hl(child, part);
+        row.appendChild(child);
+      });
       node.appendChild(row);
     });
     return node;
@@ -1076,7 +1358,7 @@
           if (done) return; done = true;
           btns[q.correct].classList.add('right'); btns[q.correct].textContent = '✓ ' + q.options[q.correct];
           if (n === q.correct) { ok++; delete state.wrong[q.id]; save(); } else b.classList.add('miss');
-          if (q.explanation) d.insertBefore(el('p', 'br-expl', q.explanation), next);
+          if (q.explanation) { var ex = el('div', 'br-expl'); fmtAnswer(ex, q.explanation); d.insertBefore(ex, next); }
           next.classList.remove('hidden'); next.focus();
         };
         d.appendChild(b); return b;
@@ -1123,11 +1405,14 @@
 
   // ---------- boot ----------
   fillExamVariants();
+  syncExamSize();
   fillCardTopics();
   fillBrTopics();
+  fillLectureTopics();
   updateHeader();
   buildSession();
   renderCards();
+  renderLecture();
   renderHome();
   if (state.exam && !state.exam.finished) {
     ensureTimer();

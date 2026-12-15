@@ -405,8 +405,8 @@ body.focus-mode .session { background: transparent; border: 0; box-shadow: none;
 
 @font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(../fonts/inter-400.woff) format('woff')}
 @font-face{font-family:Inter;font-weight:600 800;font-display:swap;src:url(../fonts/inter-600.woff) format('woff')}
-.card-answer-text .pt{position:relative;padding-left:16px;margin:8px 0}
-.card-answer-text .pt::before{content:"•";position:absolute;left:2px;color:var(--accent)}
+.card-answer-text .pt,.ra.exp .pt,.br-expl .pt{position:relative;padding-left:16px;margin:8px 0}
+.card-answer-text .pt::before,.ra.exp .pt::before,.br-expl .pt::before{content:"•";position:absolute;left:2px;color:var(--accent)}
 .star{margin-left:auto;border:0;background:none;color:var(--warn);font-size:24px;cursor:pointer}
 .dlg{width:min(560px,92vw);max-height:85vh;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:20px}
 .dlg::backdrop{background:rgba(0,0,0,.5)}
@@ -414,3 +414,23 @@ body.focus-mode .session { background: transparent; border: 0; box-shadow: none;
 .dlg .br-opt.miss{border-color:var(--bad)}
 .weak-err{display:block;margin:6px 0;text-align:left}
 #cardBox{touch-action:pan-y}
+
+/* Тест по конспекту */
+.exam-question, .opt, .lecture-fb { overflow-wrap: anywhere; }
+.opt.right { border-color: var(--ok); background: var(--ok-soft); }
+.opt.right .key { background: var(--ok); color: #fff; }
+.opt.miss { border-color: var(--bad); background: var(--bad-soft); }
+.opt.miss .key { background: var(--bad); color: #fff; }
+.opt.locked { cursor: default; }
+.lecture-fb { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 14px; line-height: 1.5; }
+.lecture-fb.ok { border-color: var(--ok); background: var(--ok-soft); color: var(--ink); }
+.lecture-fb.bad { border-color: var(--bad); background: var(--bad-soft); color: var(--ink); }
+.lecture-fb .fb-title { font-weight: 700; margin-bottom: 4px; }
+.lecture-fb .fb-exp { color: var(--ink-2); }
+.lecture-fb .fb-exp .pt { position: relative; padding-left: 16px; margin: 6px 0; }
+.lecture-fb .fb-exp .pt::before { content: "•"; position: absolute; left: 2px; color: var(--accent); }
+.field select:disabled { opacity: .55; cursor: not-allowed; }
+@media (max-width: 400px) {
+  .tab { font-size: 10px; padding: 6px 1px; }
+  .tab .ti { font-size: 18px; }
+}
