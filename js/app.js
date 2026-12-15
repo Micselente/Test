@@ -42,7 +42,7 @@
 
   // ---------- state ----------
   function defaultState() {
-    return { cardProgress: {}, exam: null, history: [], days: {} };
+    return { cardProgress: {}, exam: null, history: [], days: {}, fav: {}, wrong: {} };
   }
   function loadState() {
     try {
@@ -53,6 +53,8 @@
       if (!parsed.cardProgress) parsed.cardProgress = {};
       if (!parsed.history) parsed.history = [];
       if (!parsed.days) parsed.days = {};
+      if (!parsed.fav) parsed.fav = {};
+      if (!parsed.wrong) parsed.wrong = {};
       if (parsed.exam === undefined) parsed.exam = null;
       return parsed;
     } catch (e) { return defaultState(); }
@@ -125,7 +127,7 @@
   function filteredCards() {
     var topic = $('cardTopic').value;
     var status = $('cardStatus').value;
-    var q = $('cardSearch').value.trim().toLowerCase();
+    var q = stems($('cardSearch').value);
     var onlyDue = $('onlyDue').checked;
     var ts = now();
     var list = DATA.cards.filter(function (c) {
@@ -136,7 +138,8 @@
       if (status === 'learning' && (!p || p.box >= 5)) return false;
       if (status === 'known' && !(p && p.box >= 5)) return false;
       if (onlyDue && p && p.due > ts) return false;
-      if (q && (c.q + ' ' + c.a).toLowerCase().indexOf(q) === -1) return false;
+      if (status === 'fav' && !state.fav[c.id]) return false;
+      if (!found(c.q + ' ' + c.a, q)) return false;
       return true;
     });
     list.sort(function (a, b) {
@@ -162,7 +165,7 @@
     var list = filteredCards();
     session = { queue: list.map(function (c) { return c.id; }), know: {}, dont: {}, total: list.length };
   }
-  function rebuildCards() { buildSession(); renderCards(); }
+  function rebuildCards() { undo = []; buildSession(); renderCards(); }
   function cleanQ(s) { return String(s).replace(/^(\d+\.\d+)(?=[^\d\s.])/, '$1 '); }
 
   function renderCards() {
@@ -194,7 +197,7 @@
     boxLabel.textContent += ' · ' + topicHint(c.section);
     HLQ = $('cardSearch').value.trim().toLowerCase();
     hl($('cardQuestion'), cleanQ(c.q));
-    hl($('cardAnswer'), c.a);
+    fmtAnswer($('cardAnswer'), c.a); paintStar($('btnStar'), c.id);
     var cs = $('cardSource'); cs.innerHTML = ''; cs.appendChild(srcBadge(c.source));
     $('cardAnswerWrap').classList.add('hidden');
     $('btnReveal').classList.remove('hidden');
@@ -215,6 +218,7 @@
   function gradeCard(known) {
     if (!currentCard || !revealed) return;
     var id = currentCard.id;
+    undo.push(JSON.stringify({ id: id, p: state.cardProgress[id] || null, s: session, days: state.days }));
     var p = state.cardProgress[id] || { box: 0, due: 0, last: 0, seen: 0, known: 0, lapses: 0 };
     p.seen++;
     if (known) {
@@ -324,7 +328,8 @@
     ex.finishedAt = now();
     var score = 0;
     ex.questions.forEach(function (q) {
-      if (ex.answers[q.id] === q.correct) score++;
+      if (ex.answers[q.id] === q.correct) { score++; delete state.wrong[q.id]; }
+      else state.wrong[q.id] = q.topicLabel || q.topic;
     });
     ex.score = score;
     state.history.push({
@@ -508,6 +513,12 @@
       list.appendChild(item);
     });
     res.appendChild(list);
+    var bad = ex.questions.filter(function (q) { return ex.answers[q.id] !== q.correct; });
+    if (bad.length) {
+      var rb = el('button', 'btn primary', 'Повторить неверные вопросы (' + bad.length + ')');
+      rb.type = 'button'; rb.onclick = function () { drill(bad); };
+      res.insertBefore(rb, list);
+    }
   }
 
   function sourceText(src) {
@@ -703,16 +714,17 @@
     });
   }
   function brItems() {
-    var src = brSrc(), topic = $('brTopic').value, q = $('brSearch').value.trim().toLowerCase();
+    var src = brSrc(), topic = $('brTopic').value, q = stems($('brSearch').value), fav = $('brFav').checked;
     return (src === 'cards' ? DATA.cards : DATA.quiz).filter(function (x) {
       if (src === 'cards' && topic !== 'all' && x.section !== topic) return false;
-      return !q || (x.q + ' ' + (x.a || x.options.join(' '))).toLowerCase().indexOf(q) !== -1;
+      if (fav && !(src === 'cards' && state.fav[x.id])) return false;
+      return found(x.q + ' ' + (x.a || x.options.join(' ')), q);
     });
   }
   function brAnswer(x, wrap) {
     if (brSrc() === 'cards') {
       var a = el('div', 'card-answer');
-      a.appendChild(hlEl('div', 'card-answer-text', x.a));
+      a.appendChild(fmtAnswer(el('div', 'card-answer-text'), x.a));
       a.appendChild(srcBadge(x.source));
       wrap.appendChild(a);
       return;
@@ -742,6 +754,7 @@
     var bp = el('span', 'pill tpill', brSrc() === 'cards' ? (SECTION_TITLE[x.section] || x.section) : (x.topicLabel || x.topic));
     bp.style.setProperty('--h', brSrc() === 'cards' ? secHue(x.section) : hueN(x.topic));
     meta.appendChild(bp);
+    if (brSrc() === 'cards') { var st = el('button', 'star'); st.type = 'button'; paintStar(st, x.id); st.onclick = function () { toggleFav(x.id, st); }; meta.appendChild(st); }
     card.appendChild(meta);
     HLQ = $('brSearch').value.trim().toLowerCase();
     card.appendChild(hlEl('div', 'card-question', cleanQ(x.q)));
@@ -798,14 +811,10 @@
   var HLQ = '';
   function hl(node, text) {
     node.textContent = '';
-    if (!HLQ) { node.textContent = text; return node; }
-    var low = text.toLowerCase(), i = 0, j;
-    while ((j = low.indexOf(HLQ, i)) !== -1) {
-      if (j > i) node.appendChild(document.createTextNode(text.slice(i, j)));
-      node.appendChild(el('mark', '', text.slice(j, j + HLQ.length)));
-      i = j + HLQ.length;
-    }
-    node.appendChild(document.createTextNode(text.slice(i)));
+    var w = stems(HLQ);
+    if (!w.length) { node.textContent = text; return node; }
+    var re = new RegExp('(' + w.map(function (x) { return x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/е/g, '[её]'); }).join('|') + ')', 'gi');
+    String(text).split(re).forEach(function (part, i) { if (part) node.appendChild(i % 2 ? el('mark', '', part) : document.createTextNode(part)); });
     return node;
   }
   function hlEl(tag, cls, text) { return hl(el(tag, cls), text); }
@@ -898,6 +907,12 @@
       tt.appendChild(el('i', 'tdot')); tt.appendChild(document.createTextNode(t.title)); tt.appendChild(el('small', '', levelLabel(t.pct)));
       row.appendChild(tt); row.appendChild(bar); row.appendChild(el('div', 'n', t.pct + '%'));
       w.appendChild(row);
+    });
+    var errs = {};
+    DATA.quiz.forEach(function (q) { var t = state.wrong[q.id]; if (t) (errs[t] = errs[t] || []).push(q); });
+    Object.keys(errs).sort(function (a, b) { return errs[b].length - errs[a].length; }).slice(0, 3).forEach(function (t) {
+      var eb = el('button', 'btn small ghost weak-err', 'Ошибки на экзамене: ' + t + ' (' + errs[t].length + ')');
+      eb.type = 'button'; eb.onclick = function () { drill(errs[t]); }; w.appendChild(eb);
     });
     var wb = el('button', 'btn small primary', 'Потренировать их');
     wb.type = 'button';
@@ -1003,6 +1018,108 @@
       }
     }
   });
+
+  // ---------- поиск по основам ----------
+  function stem(w) {
+    var m = w.replace(/(иями|ями|ами|ией|иях|ях|ах|ого|его|ому|ему|ыми|ими|ой|ей|ий|ый|ая|яя|ое|ее|ые|ие|ую|юю|ов|ев|ом|ем|ам|ям|ию|ия|ии|а|я|о|е|ы|и|у|ю|ь|й)$/, '');
+    return m.length >= 3 ? m : w;
+  }
+  function stems(q) { return String(q).toLowerCase().replace(/ё/g, 'е').split(/\s+/).filter(Boolean).map(stem); }
+  function found(text, w) { var t = text.toLowerCase().replace(/ё/g, 'е'); return w.every(function (x) { return t.indexOf(x) >= 0; }); }
+
+  // ---------- оформление длинных ответов (данные не меняются) ----------
+  function fmtAnswer(node, text) {
+    node.textContent = '';
+    var parts = String(text).split('\n');
+    if (text.length > 220) parts = [].concat.apply([], parts.map(function (l) {
+      return l.replace(/(;|[а-яё\d)%»]{2}\.) +(?=[А-ЯЁA-Z\d«])/g, '$1\n').split('\n');
+    }));
+    parts.filter(function (l) { return l.trim(); }).forEach(function (l) {
+      var row = el('div', parts.length > 1 ? 'pt' : ''), m = l.match(/^(.{1,60}?)( — |: )(.*)$/);
+      if (m) { row.appendChild(hlEl('b', '', m[1])); row.appendChild(hlEl('span', '', m[2] + m[3])); } else hl(row, l);
+      node.appendChild(row);
+    });
+    return node;
+  }
+
+  // ---------- отмена ответа ----------
+  var undo = [];
+  function undoGrade() {
+    if (!undo.length) return;
+    var u = JSON.parse(undo.pop());
+    if (u.p) state.cardProgress[u.id] = u.p; else delete state.cardProgress[u.id];
+    state.days = u.days; session = u.s; save(); updateHeader(); renderCards(); revealCard();
+  }
+  $('btnUndo').onclick = undoGrade;
+  ['btnResetCards', 'btnResetAll'].forEach(function (id) { $(id).addEventListener('click', function () { undo = []; }); });
+
+  // ---------- избранное ----------
+  function paintStar(b, id) { var on = !!state.fav[id]; b.textContent = on ? '★' : '☆'; b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Убрать из избранного' : 'В избранное'); }
+  function toggleFav(id, b) { if (state.fav[id]) delete state.fav[id]; else state.fav[id] = 1; save(); paintStar(b, id); }
+  $('btnStar').onclick = function () { if (currentCard) toggleFav(currentCard.id, this); };
+  $('brFav').onchange = brReset;
+
+  // ---------- работа над ошибками (не тратит попытку экзамена) ----------
+  function drill(list) {
+    var d = $('drill'), i = 0, ok = 0;
+    function show() {
+      d.innerHTML = '';
+      var q = list[i];
+      var x = el('button', 'btn small ghost', '✕ Закрыть'); x.onclick = function () { d.close(); }; d.appendChild(x);
+      if (!q) { d.appendChild(el('h2', '', 'Верно ' + ok + ' из ' + list.length)); return; }
+      d.appendChild(el('p', 'lead', (i + 1) + ' из ' + list.length));
+      d.appendChild(el('h3', '', cleanQ(q.q)));
+      var done = false, next = el('button', 'btn primary hidden', 'Дальше');
+      var btns = q.options.map(function (t, n) {
+        var b = el('button', 'br-opt', t);
+        b.onclick = function () {
+          if (done) return; done = true;
+          btns[q.correct].classList.add('right'); btns[q.correct].textContent = '✓ ' + q.options[q.correct];
+          if (n === q.correct) { ok++; delete state.wrong[q.id]; save(); } else b.classList.add('miss');
+          if (q.explanation) d.insertBefore(el('p', 'br-expl', q.explanation), next);
+          next.classList.remove('hidden'); next.focus();
+        };
+        d.appendChild(b); return b;
+      });
+      next.onclick = function () { i++; show(); }; d.appendChild(next);
+    }
+    HLQ = ''; show(); d.showModal();
+  }
+  $('drill').addEventListener('close', renderHome);
+
+  // ---------- сохранить / загрузить ----------
+  $('btnExport').onclick = function () {
+    var a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ app: LS_KEY, state: state })], { type: 'application/json' }));
+    a.download = 'progress-' + dayKey(new Date()) + '.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  };
+  $('btnImport').onclick = function () { $('fileImport').click(); };
+  $('fileImport').onchange = function () {
+    var f = this.files[0], input = this; if (!f) return;
+    f.text().then(function (t) {
+      var d = JSON.parse(t);
+      if (d.app !== LS_KEY || !d.state || !d.state.cardProgress) throw 0;
+      if (!window.confirm('Заменить прогресс на этом устройстве данными из файла?')) return;
+      localStorage.setItem(LS_KEY, JSON.stringify(d.state)); location.reload();
+    }).catch(function () { window.alert('Не удалось загрузить: это не файл прогресса тренажёра.'); }).then(function () { input.value = ''; });
+  };
+
+  // ---------- клавиши и свайпы ----------
+  document.addEventListener('keydown', function (e) {
+    if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.ctrlKey || e.metaKey || $('drill').open) return;
+    if (e.key === '?') $('help').open ? $('help').close() : $('help').showModal();
+    else if (e.key === 'Backspace' && $('view-cards').classList.contains('active')) { e.preventDefault(); undoGrade(); }
+  });
+  function swipe(node, fn) {
+    var x, y;
+    node.addEventListener('touchstart', function (e) { x = e.touches[0].clientX; y = e.touches[0].clientY; }, { passive: true });
+    node.addEventListener('touchend', function (e) {
+      var dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+      if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy)) fn(dx > 0);
+    }, { passive: true });
+  }
+  swipe($('cardBox'), function (right) { gradeCard(right); });
+  swipe($('brCard'), function (right) { brGo(right ? -1 : 1); });
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
 
   // ---------- boot ----------
   fillExamVariants();

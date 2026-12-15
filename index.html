@@ -9,6 +9,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Ctext x='32' y='42' font-size='26' font-family='Arial' font-weight='700' text-anchor='middle' fill='white'%3EПГЗ%3C/text%3E%3C/svg%3E">
 <script>try{var t=localStorage.getItem('trainer_theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/192.png">
 
 </head>
 <body>
@@ -49,6 +51,7 @@
           <option value="new">Новые</option>
           <option value="learning">В процессе</option>
           <option value="known">Выученные</option>
+<option value="fav">★ Избранные</option>
         </select>
       </label>
       <label class="field grow">Поиск
@@ -68,6 +71,7 @@
     </div>
 
     <div class="card-stage">
+<button id="btnUndo" class="btn small ghost" type="button" title="Backspace">↶ Отменить</button>
       <div id="cardEmpty" class="empty hidden">
         <b>Карточек не найдено</b>
         <span id="cardEmptyText">Измените фильтры или сбросьте поиск.</span>
@@ -76,6 +80,7 @@
         <div class="card-meta">
           <span class="pill" id="cardTopicLabel"></span>
           <span id="cardBoxLabel"></span>
+<button id="btnStar" class="star" type="button"></button>
         </div>
         <div id="cardQuestion" class="card-question"></div>
         <div id="cardAnswerWrap" class="card-answer hidden">
@@ -106,7 +111,8 @@
       <label class="field grow">Поиск
         <input id="brSearch" type="search" placeholder="слово в вопросе или ответе" autocomplete="off">
       </label>
-      <div class="seg" id="brMode"><button type="button" data-mode="flip" class="on">По одной</button><button type="button" data-mode="list">Списком</button></div>
+      <label class="check"><input type="checkbox" id="brFav"> Только избранные</label>
+<div class="seg" id="brMode"><button type="button" data-mode="flip" class="on">По одной</button><button type="button" data-mode="list">Списком</button></div>
     </div>
     <div id="brEmpty" class="empty hidden"><b>Ничего не найдено</b>Измените тему или поиск.</div>
     <div id="brFlip">
@@ -129,7 +135,7 @@
   <section class="view" id="view-exam" aria-label="Экзамен">
     <div id="examStart" class="panel">
       <h2>Экзамен 20/20</h2>
-<p class="lead">20 вопросов, 20 минут, одна попытка. Можно выбрать фиксированный вариант (A–L, по 20 вопросов на вариант) или случайную выборку из 60 тем. Результат — из 20 баллов. Таймер стартует сразу.</p>
+<p class="lead">20 вопросов, 20 минут, одна попытка. Можно выбрать фиксированный вариант (A–R, по 20 вопросов на вариант) или случайную выборку из 60 тем. Результат — из 20 баллов. Таймер стартует сразу.</p>
       <div class="toolbar" style="box-shadow:none;margin-bottom:14px;padding:0;border:0;background:transparent;">
         <label class="field">Набор вопросов
           <select id="examVariant"></select>
@@ -173,7 +179,13 @@
       <div id="examHistory" class="history-list"></div>
     </div>
 
-    <div class="panel danger">
+    <div class="panel">
+<h2>Перенос прогресса</h2>
+<p class="lead">Сохраните файл на одном устройстве и загрузите на другом.</p>
+<button id="btnExport" class="btn small" type="button">Сохранить</button> <button id="btnImport" class="btn small" type="button">Загрузить</button>
+<input id="fileImport" type="file" accept=".json,application/json" hidden>
+</div>
+<div class="panel danger">
       <h2>Сброс</h2>
       <div class="danger-actions">
         <button id="btnResetCards" class="btn small" type="button">Сбросить прогресс карточек</button>
@@ -186,6 +198,10 @@
 
 
 <button id="btnFocusExit" class="btn small hidden" type="button">✕ Выйти из фокуса <kbd>Esc</kbd></button>
+<dialog id="drill" class="dlg"></dialog>
+<dialog id="help" class="dlg"><h2>Клавиши</h2>
+<p><kbd>Space</kbd> показать ответ</p><p><kbd>1</kbd> знаю, <kbd>2</kbd> не знаю</p><p><kbd>Backspace</kbd> отменить ответ</p><p><kbd>←</kbd> <kbd>→</kbd> листать</p><p><kbd>Esc</kbd> выйти из фокуса</p><p><kbd>?</kbd> эта подсказка</p>
+<p>На телефоне: в карточках свайп вправо — знаю, влево — не знаю.</p><form method="dialog"><button class="btn">Закрыть</button></form></dialog>
 <script src="js/data.js"></script>
 <script src="js/app.js"></script>
 </body>

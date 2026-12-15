@@ -17,7 +17,7 @@
   --warn-soft: #fffbeb;
   --radius: 16px;
   --shadow: 0 1px 2px rgba(15, 23, 42, .05), 0 8px 24px rgba(15, 23, 42, .06);
-  --font: "IBM Plex Sans", "Segoe UI", system-ui, -apple-system, "Noto Sans", Arial, sans-serif;
+  --font: "Inter", "Segoe UI", system-ui, -apple-system, "Noto Sans", Arial, sans-serif;
   --mono: "IBM Plex Mono", "Consolas", "SFMono-Regular", monospace;
 }
 
@@ -402,3 +402,15 @@ body.focus-mode .session { background: transparent; border: 0; box-shadow: none;
 :root:not([data-theme="light"]) .tpill{--tc:hsl(var(--h) 60% 74%)}
 }
 :root[data-theme="dark"] .tpill{--tc:hsl(var(--h) 60% 74%)}
+
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(../fonts/inter-400.woff) format('woff')}
+@font-face{font-family:Inter;font-weight:600 800;font-display:swap;src:url(../fonts/inter-600.woff) format('woff')}
+.card-answer-text .pt{position:relative;padding-left:16px;margin:8px 0}
+.card-answer-text .pt::before{content:"•";position:absolute;left:2px;color:var(--accent)}
+.star{margin-left:auto;border:0;background:none;color:var(--warn);font-size:24px;cursor:pointer}
+.dlg{width:min(560px,92vw);max-height:85vh;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:20px}
+.dlg::backdrop{background:rgba(0,0,0,.5)}
+.dlg button.br-opt{display:block;width:100%;text-align:left;font:inherit;color:inherit;margin:6px 0;cursor:pointer;background:var(--panel)}
+.dlg .br-opt.miss{border-color:var(--bad)}
+.weak-err{display:block;margin:6px 0;text-align:left}
+#cardBox{touch-action:pan-y}
